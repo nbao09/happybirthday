@@ -375,10 +375,10 @@
         right: auto;
         left: 50%;
         top: auto;
-        bottom: calc(max(58px, 7.2dvh) + env(safe-area-inset-bottom));
+        bottom: calc(max(92px, 12.5dvh) + env(safe-area-inset-bottom));
         transform: translateX(-50%) translateY(20px);
         width: min(92vw, 440px);
-        max-height: min(58dvh, calc(100dvh - 180px));
+        max-height: min(54dvh, calc(100dvh - 190px));
         padding: 15px 16px 14px;
         border-radius: 18px;
       }
@@ -1861,6 +1861,7 @@
           uniforms: {
             uPixelRatio: { value: pixelRatio },
             uViewportH: { value: viewportH || window.innerHeight },
+            uPortraitScale: { value: 1.0 },
           },
           vertexShader: `
             attribute float aSize;
@@ -1868,6 +1869,7 @@
             attribute float aAlpha;
             uniform float uPixelRatio;
             uniform float uViewportH;
+            uniform float uPortraitScale;
             varying vec3 vColor;
             varying float vAlpha;
 
@@ -1876,7 +1878,7 @@
               vAlpha = aAlpha;
               vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
               float dist = max(1.8, -mvPosition.z);
-              gl_PointSize = clamp(aSize * (uViewportH * uPixelRatio * 1.2375) / dist, 1.2, 14.0);
+              gl_PointSize = clamp(aSize * uPortraitScale * (uViewportH * uPixelRatio * 1.2375) / dist, 1.2, 16.0);
               gl_Position = projectionMatrix * mvPosition;
             }
           `,
@@ -2759,7 +2761,7 @@
 
           // Thu phóng khoảng cách camera tự động cho iPhone Safari / mobile dọc và desktop ngang (không bị lẹm viền)
           const portraitFactor = camera.aspect < 0.85 ? (0.85 / Math.max(0.42, camera.aspect)) : 1.0;
-          const camZ = 5.1 * Math.min(2.25, Math.max(1.0, portraitFactor * 1.15));
+          const camZ = 5.1 * Math.min(2.20, Math.max(1.0, portraitFactor * 1.12));
           camera.position.set(0, 0.08, camZ);
           camera.lookAt(0, 0, 0);
           camera.updateProjectionMatrix();
@@ -4268,13 +4270,26 @@
           // Nội suy vị trí dạt ảnh sang trái (Desktop) hoặc lên trên (Mobile) khi mở bức thư
           if (isPortraitStage) {
             const isMobileView = viewportW < 768 || camera.aspect < 0.92;
+            const pScale = camera.aspect < 0.85
+              ? Math.min(1.36, Math.max(1.02, (visibleWorldHeight * 0.48) / 2.28))
+              : 1.0;
             let targetShiftX = 0;
             let targetShiftY = 0;
             let targetShiftScale = 1;
             if (isLetterOpen) {
               if (isMobileView) {
-                targetShiftY = visibleWorldHeight * 0.285;
-                targetShiftScale = 0.64;
+                const panelBottomPx = Math.max(92, viewportH * 0.125);
+                const measuredPanelH = (letterPanel && !letterPanel.hidden && letterPanel.offsetHeight > 80)
+                  ? letterPanel.offsetHeight
+                  : 0;
+                const estPanelH = Math.min(viewportH * 0.54, Math.max(measuredPanelH, Math.min(viewportH * 0.42, 265)));
+                const topGapPx = Math.max(18, viewportH * 0.028);
+                const midGapPx = 14;
+                const availTopPx = Math.max(115, viewportH - panelBottomPx - estPanelH - topGapPx - midGapPx);
+                const availWorldH = visibleWorldHeight * (availTopPx / Math.max(1, viewportH));
+                targetShiftScale = Math.min(1.08, Math.max(0.55, availWorldH / (2.28 * pScale)));
+                const centerFromTopFrac = (topGapPx + availTopPx * 0.5) / Math.max(1, viewportH);
+                targetShiftY = (0.5 - centerFromTopFrac) * visibleWorldHeight + 0.02 * targetShiftScale;
               } else {
                 targetShiftX = -Math.min(1.26, visibleWorldWidth * 0.17);
                 targetShiftY = 0.04;
@@ -4287,11 +4302,9 @@
             portraitShiftScale += (targetShiftScale - portraitShiftScale) * shiftLerp;
             portraitPoints.position.set(portraitShiftX, portraitShiftY + Math.sin(globalTime * 1.0) * 0.016, 0);
             portraitPoints.scale.setScalar(portraitShiftScale);
+            portraitMaterial.uniforms.uPortraitScale.value = portraitShiftScale;
 
-            // Cập nhật ~52,615 hạt ghép ảnh độ nét cao (co nhỏ nhẹ trên mobile để không lẹm màn iPhone Safari)
-            const pScale = camera.aspect < 0.85
-              ? Math.min(0.94, Math.max(0.78, (visibleWorldHeight * 0.34) / 2.28))
-              : 1.0;
+            // Cập nhật ~52,615 hạt ghép ảnh độ nét cao (phóng to tối đa vẫn giữ khoảng cách không chạm khung thư)
             if (stage === STAGE.REFORM_PORTRAIT) {
               for (let i = 0; i < portraitCount; i += 1) {
                 const pt = portraitTargets[i];
