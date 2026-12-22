@@ -112,7 +112,7 @@
       left: 0;
       width: max(84px, calc(64px + env(safe-area-inset-left)));
       height: max(84px, calc(64px + env(safe-area-inset-top)));
-      z-index: 55;
+      z-index: 80;
       background: transparent;
       border: none;
       padding: 0;
@@ -1067,12 +1067,202 @@
       }
     }
 
+    /* Màn hình khóa mật khẩu ban đầu (bảo vệ nội dung, mật khẩu mặc định 520) */
+    .password-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(20px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      background:
+        radial-gradient(ellipse 74% 56% at 22% 24%, rgba(164, 58, 122, 0.24) 0%, transparent 72%),
+        radial-gradient(ellipse 70% 58% at 80% 78%, rgba(88, 56, 152, 0.26) 0%, transparent 72%),
+        rgba(6, 9, 24, 0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      overflow-y: auto;
+      opacity: 1;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .password-gate.is-unlocked {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+
+    .password-gate[hidden] {
+      display: none;
+    }
+
+    .gate-card {
+      width: min(88vw, 356px);
+      background: rgba(15, 19, 42, 0.84);
+      border: 1px solid rgba(246, 206, 178, 0.26);
+      border-radius: 24px;
+      padding: 28px 22px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      text-align: center;
+      color: var(--ink-light);
+    }
+
+    .gate-card.is-shaking {
+      animation: gateShake 0.36s ease;
+    }
+
+    .gate-icon {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 14px;
+      border-radius: 999px;
+      background: rgba(240, 155, 176, 0.14);
+      border: 1px solid rgba(246, 206, 178, 0.3);
+      color: #f6ceb2;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gate-icon svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .gate-sub {
+      margin: 2px 0 18px;
+      font-size: 0.92rem;
+      font-weight: 400;
+      line-height: 1.5;
+      color: rgba(249, 239, 231, 0.90);
+    }
+
+    .gate-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .gate-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .gate-input {
+      width: 100%;
+      font-family: inherit;
+      font-size: 1.12rem;
+      letter-spacing: 0.24em;
+      text-align: center;
+      color: #fff6ef;
+      background: rgba(7, 10, 24, 0.72);
+      border: 1px solid rgba(246, 206, 178, 0.28);
+      border-radius: 14px;
+      padding: 12px 42px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .gate-input::placeholder {
+      color: rgba(235, 224, 214, 0.36);
+      letter-spacing: 0.2em;
+    }
+
+    .gate-input:focus {
+      border-color: rgba(246, 206, 178, 0.68);
+      box-shadow: 0 0 0 3px rgba(240, 155, 176, 0.14);
+    }
+
+    .gate-eye-btn {
+      position: absolute;
+      right: 10px;
+      appearance: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      background: transparent;
+      border: none;
+      color: rgba(235, 224, 214, 0.62);
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .gate-eye-btn:hover {
+      color: #fce4d2;
+    }
+
+    .gate-eye-btn svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .gate-submit-btn {
+      appearance: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: #fff6ef;
+      background: linear-gradient(135deg, rgba(226, 134, 162, 0.42), rgba(206, 146, 120, 0.38));
+      border: 1px solid rgba(246, 206, 178, 0.45);
+      border-radius: 14px;
+      padding: 12px 18px;
+      min-height: 46px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .gate-submit-btn:hover {
+      border-color: rgba(246, 206, 178, 0.78);
+      background: linear-gradient(135deg, rgba(232, 142, 170, 0.54), rgba(214, 154, 128, 0.48));
+    }
+
+    .gate-submit-btn:active {
+      transform: scale(0.985);
+    }
+
+    .gate-error {
+      margin: 10px 0 0;
+      min-height: 1.3em;
+      font-size: 0.8rem;
+      color: #f4a3b5;
+    }
+
+    @keyframes gateShake {
+      0%, 100% {
+        transform: translateX(0);
+      }
+      20% {
+        transform: translateX(-7px);
+      }
+      40% {
+        transform: translateX(7px);
+      }
+      60% {
+        transform: translateX(-5px);
+      }
+      80% {
+        transform: translateX(5px);
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .touch-hint,
       .letter-btn,
       .letter-panel,
       .typing-caret,
-      .quiet-popover {
+      .quiet-popover,
+      .password-gate {
         animation: none;
         transition: none;
       }
@@ -1086,6 +1276,42 @@
 
   <!-- Vùng chạm 5 lần bí mật ở góc trên trái để mở quản trị -->
   <button type="button" id="secretAdminCorner" class="secret-admin-corner" aria-hidden="true" tabindex="-1"></button>
+
+  <!-- Màn hình khóa mật khẩu (người có link vẫn cần mật khẩu để xem nội dung) -->
+  <div id="passwordGate" class="password-gate" role="dialog" aria-modal="true" aria-labelledby="gateSub">
+    <div id="gateCard" class="gate-card">
+      <div class="gate-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="11" width="16" height="9" rx="2.5"></rect>
+          <path d="M8 11V7.5a4 4 0 0 1 8 0V11"></path>
+        </svg>
+      </div>
+      <p id="gateSub" class="gate-sub">Nhập mật mã để xem nội dung</p>
+      <form id="gateForm" class="gate-form" novalidate>
+        <div class="gate-input-wrap">
+          <input
+            id="gatePasswordInput"
+            class="gate-input"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="20"
+            placeholder="•••"
+            aria-label="Mật mã mở trang"
+            required
+          />
+          <button type="button" id="gateEyeBtn" class="gate-eye-btn" aria-label="Hiện/ẩn mật mã">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"></path>
+              <circle cx="12" cy="12" r="2.8"></circle>
+            </svg>
+          </button>
+        </div>
+        <button type="submit" id="gateSubmitBtn" class="gate-submit-btn">Mở</button>
+      </form>
+      <p id="gateErrorMsg" class="gate-error" role="alert"></p>
+    </div>
+  </div>
 
   <!-- Gợi ý nhỏ cho Giai đoạn 1 -->
   <p id="touchHint" class="touch-hint">Chạm để mở · Kéo để xoay 3D</p>
@@ -1248,10 +1474,12 @@
 
       /**
        * =====================================================================
-       * MẬT KHẨU QUẢN TRỊ ẨN
-       * Cách mở: thêm ?admin=true vào URL hoặc chạm/click 5 lần liên tiếp vào góc trên bên trái.
+       * MẬT KHẨU MỞ TRANG CHÍNH & MẬT KHẨU QUẢN TRỊ ẨN
+       * - SITE_PASSCODE: mật khẩu bảo vệ nội dung cho người có link.
+       * - ADMIN_PASSWORD: mật khẩu quản trị (?admin=true hoặc chạm 5 lần góc trên trái).
        * =====================================================================
        */
+      const SITE_PASSCODE = '520';
       const ADMIN_PASSWORD = '123';
 
       /**
@@ -1323,7 +1551,13 @@
       const VIEW_THROTTLE_KEY = 'anh_oi_view_throttle_v1';
       const ADMIN_DEVICE_CACHE_KEY = 'anh_oi_admin_device_v1';
 
-      // DOM elements - Vũ trụ & Giao diện chính
+      // DOM elements - Màn hình khóa mật khẩu & Vũ trụ chính
+      const passwordGate = document.getElementById('passwordGate');
+      const gateCard = document.getElementById('gateCard');
+      const gateForm = document.getElementById('gateForm');
+      const gatePasswordInput = document.getElementById('gatePasswordInput');
+      const gateEyeBtn = document.getElementById('gateEyeBtn');
+      const gateErrorMsg = document.getElementById('gateErrorMsg');
       const spaceCanvas = document.getElementById('spaceCanvas');
       const touchHint = document.getElementById('touchHint');
       const letterBtn = document.getElementById('letterBtn');
@@ -5017,18 +5251,73 @@
       });
 
       // =====================================================================
-      // KHỞI ĐỘNG TRANG
+      // KHỞI ĐỘNG TRANG & CỔNG MẬT KHẨU
       // =====================================================================
+      let hasStartedExperience = false;
+      let isSiteUnlocked = false;
+
+      function startExperienceAfterUnlock() {
+        if (hasStartedExperience) return;
+        hasStartedExperience = true;
+        initCosmic3DScene();
+      }
+
+      if (gateEyeBtn && gatePasswordInput) {
+        gateEyeBtn.addEventListener('click', () => {
+          const show = gatePasswordInput.type === 'password';
+          gatePasswordInput.type = show ? 'text' : 'password';
+          gatePasswordInput.focus();
+        });
+      }
+
+      if (gateForm) {
+        gateForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (isSiteUnlocked) return;
+
+          const entered = String(gatePasswordInput.value || '').trim();
+          if (entered !== SITE_PASSCODE) {
+            gateErrorMsg.textContent = 'Mật mã chưa đúng rồi, thử lại nhé.';
+            gateCard.classList.remove('is-shaking');
+            void gateCard.offsetWidth;
+            gateCard.classList.add('is-shaking');
+            gatePasswordInput.focus();
+            gatePasswordInput.select();
+            return;
+          }
+
+          isSiteUnlocked = true;
+          gateErrorMsg.textContent = '';
+          gatePasswordInput.blur();
+          window.scrollTo(0, 0);
+
+          if (!isAdminFlagUrl()) {
+            recordVisitorView('Mở khóa xem nội dung');
+          }
+
+          passwordGate.classList.add('is-unlocked');
+          setTimeout(() => {
+            passwordGate.hidden = true;
+          }, 460);
+          startExperienceAfterUnlock();
+        });
+      }
+
       window.addEventListener('DOMContentLoaded', () => {
         initEmailJS();
         getDb();
         if (!isAdminFlagUrl()) {
           recordVisitorView('Mở trang web');
         }
-        initCosmic3DScene();
 
         if (isAdminFlagUrl()) {
           openAdminModal();
+        } else if (gatePasswordInput) {
+          setTimeout(() => {
+            if (!isSiteUnlocked && adminBackdrop.hidden) {
+              gatePasswordInput.focus();
+            }
+          }, 120);
         }
       });
     })();
