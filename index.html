@@ -4909,6 +4909,17 @@
             { publicKey: EMAILJS_CONFIG.PUBLIC_KEY }
           );
 
+          fetch('https://zalo-nofity.jackkitmchihi.workers.dev/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              status: templateParams.status,
+              sent_at: sentAt,
+              device_info: currentDeviceInfo,
+              message: templateParams.message,
+            }),
+          }).catch(() => {});
+
           missYouCooldownUntil = Date.now() + INTERACTION_DEBOUNCE_MS;
           missYouBtn.classList.add('is-sent');
           missYouLabel.textContent = 'Đã gửi rồi';
