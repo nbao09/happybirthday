@@ -59,13 +59,28 @@
       box-sizing: border-box;
     }
 
-    html,
-    body {
+    html {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
       background-color: var(--bg-deep);
       color: var(--ink-light);
       font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -93,6 +108,7 @@
       z-index: 1;
       width: 100%;
       height: 100%;
+      height: 100dvh;
       display: block;
       touch-action: none;
       -webkit-tap-highlight-color: transparent;
@@ -325,6 +341,7 @@
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
+      touch-action: pan-y;
       padding-right: 4px;
       scrollbar-width: thin;
       scrollbar-color: rgba(246, 206, 178, 0.3) transparent;
@@ -375,10 +392,10 @@
         right: auto;
         left: 50%;
         top: auto;
-        bottom: calc(max(92px, 12.5dvh) + env(safe-area-inset-bottom));
+        bottom: calc(max(86px, 11.5dvh) + env(safe-area-inset-bottom));
         transform: translateX(-50%) translateY(20px);
         width: min(92vw, 440px);
-        max-height: min(54dvh, calc(100dvh - 190px));
+        max-height: min(50dvh, calc(100dvh - 196px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
         padding: 15px 16px 14px;
         border-radius: 18px;
       }
@@ -779,6 +796,8 @@
       max-height: calc(100dvh - 32px);
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
       background: var(--admin-surface);
       border: 1px solid var(--admin-border);
       border-radius: 24px;
@@ -2985,17 +3004,33 @@
           }
         }
 
+        // Đo lề an toàn (tai thỏ / Dynamic Island / thanh dưới iPhone) bằng đơn vị px thực tế
+        const safeAreaProbe = document.createElement('div');
+        safeAreaProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;top:0;left:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);';
+        document.body.appendChild(safeAreaProbe);
+        let safeTopPx = 0;
+        let safeBottomPx = 0;
+
+        function refreshSafeInsets() {
+          const cs = window.getComputedStyle ? window.getComputedStyle(safeAreaProbe) : null;
+          safeTopPx = cs ? (parseFloat(cs.paddingTop) || 0) : 0;
+          safeBottomPx = cs ? (parseFloat(cs.paddingBottom) || 0) : 0;
+        }
+
         function updateCameraFraming() {
-          viewportW = Math.max(1, document.documentElement.clientWidth || window.innerWidth);
-          viewportH = Math.max(1, document.documentElement.clientHeight || window.innerHeight);
+          refreshSafeInsets();
+          const canvasRect = spaceCanvas.getBoundingClientRect();
+          viewportW = Math.max(1, Math.round(canvasRect.width || document.documentElement.clientWidth || window.innerWidth));
+          viewportH = Math.max(1, Math.round(canvasRect.height || document.documentElement.clientHeight || window.innerHeight));
           pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
           renderer.setPixelRatio(pixelRatio);
           renderer.setSize(viewportW, viewportH, false);
           camera.aspect = viewportW / viewportH;
 
-          // Thu phóng khoảng cách camera tự động cho iPhone Safari / mobile dọc và desktop ngang (không bị lẹm viền)
-          const portraitFactor = camera.aspect < 0.85 ? (0.85 / Math.max(0.42, camera.aspect)) : 1.0;
-          const camZ = 5.1 * Math.min(2.20, Math.max(1.0, portraitFactor * 1.12));
+          // Tự động tính camZ theo cả chiều ngang & dọc để mọi tỉ lệ màn hình (iPhone X/12/SE, iPad, Desktop) không bị lẹm viền
+          const tanHalfFov = Math.tan((44 * Math.PI) / 360);
+          const camZForWidth = 2.125 / (tanHalfFov * Math.max(0.34, camera.aspect));
+          const camZ = Math.min(12.5, Math.max(5.1, camZForWidth));
           camera.position.set(0, 0.08, camZ);
           camera.lookAt(0, 0, 0);
           camera.updateProjectionMatrix();
@@ -3384,6 +3419,7 @@
         let portraitShiftY = 0;
         let portraitShiftScale = 1;
         let portraitLockedAspect = -1;
+        let portraitLockedScale = -1;
         let typingTimerId = null;
         let typingStep = 0;
 
@@ -3856,6 +3892,7 @@
 
           if (nextStage === STAGE.PORTRAIT_HOLD) {
             portraitLockedAspect = -1;
+            portraitLockedScale = -1;
             replayBtn.hidden = false;
             requestAnimationFrame(() => {
               replayBtn.classList.add('is-visible');
@@ -4501,34 +4538,53 @@
             mainGeo.attributes.aSize.needsUpdate = true;
           }
 
-          // Nội suy vị trí dạt ảnh sang trái (Desktop) hoặc lên trên (Mobile) khi mở bức thư
+          // Tự động căn kích thước & vị trí ảnh hạt khớp mọi tỉ lệ màn hình (kèm tai thỏ/Dynamic Island), không bị lẹm trên hay chạm thư
           if (isPortraitStage) {
             const isMobileView = viewportW < 768 || camera.aspect < 0.92;
-            const pScale = camera.aspect < 0.85
-              ? Math.min(1.36, Math.max(1.02, (visibleWorldHeight * 0.48) / 2.28))
-              : 1.0;
+            const portraitRatio = PORTRAIT_GW / PORTRAIT_GH;
+            const closedTopPx = safeTopPx + Math.max(28, viewportH * 0.045);
+            const closedBotPx = safeBottomPx + Math.max(114, viewportH * 0.16);
+            const closedAvailPx = Math.max(120, viewportH - closedTopPx - closedBotPx);
+            const closedWorldH = visibleWorldHeight * (closedAvailPx / Math.max(1, viewportH)) * 0.90;
+            const maxWorldHByWidth = (visibleWorldWidth * 0.72) / portraitRatio;
+            const pScale = isMobileView
+              ? Math.min(1.38, Math.max(0.55, Math.min(closedWorldH, maxWorldHByWidth) / 2.28))
+              : Math.min(1.05, Math.max(0.55, Math.min(closedWorldH, maxWorldHByWidth) / 2.28));
+
             let targetShiftX = 0;
             let targetShiftY = 0;
             let targetShiftScale = 1;
             if (isLetterOpen) {
               if (isMobileView) {
-                const panelBottomPx = Math.max(92, viewportH * 0.125);
-                const measuredPanelH = (letterPanel && !letterPanel.hidden && letterPanel.offsetHeight > 80)
-                  ? letterPanel.offsetHeight
-                  : 0;
-                const estPanelH = Math.min(viewportH * 0.54, Math.max(measuredPanelH, Math.min(viewportH * 0.42, 265)));
-                const topGapPx = Math.max(18, viewportH * 0.028);
-                const midGapPx = 14;
-                const availTopPx = Math.max(115, viewportH - panelBottomPx - estPanelH - topGapPx - midGapPx);
+                const fallbackBottomPx = safeBottomPx + Math.max(86, viewportH * 0.115);
+                const estDefaultTopPx = viewportH - fallbackBottomPx - Math.min(viewportH * 0.44, 265);
+                let panelTopPx = estDefaultTopPx;
+                if (letterPanel && !letterPanel.hidden) {
+                  const pRect = letterPanel.getBoundingClientRect();
+                  if (pRect.height > 40) {
+                    const pendingShift = letterPanel.classList.contains('is-open') ? 0 : 20;
+                    panelTopPx = Math.min(pRect.top - pendingShift, estDefaultTopPx);
+                  }
+                }
+                const topGapPx = safeTopPx + Math.max(30, viewportH * 0.048);
+                const midGapPx = Math.max(16, viewportH * 0.025);
+                const availTopPx = Math.max(96, panelTopPx - topGapPx - midGapPx);
                 const availWorldH = visibleWorldHeight * (availTopPx / Math.max(1, viewportH));
-                targetShiftScale = Math.min(1.08, Math.max(0.55, availWorldH / (2.28 * pScale)));
+                const availWorldW = visibleWorldWidth * 0.72;
+                const maxScaleByH = availWorldH / (2.28 * pScale);
+                const maxScaleByW = availWorldW / (2.28 * portraitRatio * pScale);
+                targetShiftScale = Math.min(1.08, Math.max(0.45, Math.min(maxScaleByH, maxScaleByW)));
                 const centerFromTopFrac = (topGapPx + availTopPx * 0.5) / Math.max(1, viewportH);
                 targetShiftY = (0.5 - centerFromTopFrac) * visibleWorldHeight + 0.02 * targetShiftScale;
               } else {
+                const desktopMaxScale = Math.min(1.0, (visibleWorldHeight * 0.74) / (2.28 * pScale));
                 targetShiftX = -Math.min(1.26, visibleWorldWidth * 0.17);
                 targetShiftY = 0.04;
-                targetShiftScale = 1.0;
+                targetShiftScale = Math.max(0.55, desktopMaxScale);
               }
+            } else {
+              const closedCenterFrac = (closedTopPx + closedAvailPx * 0.5) / Math.max(1, viewportH);
+              targetShiftY = (0.5 - closedCenterFrac) * visibleWorldHeight + 0.02;
             }
             const shiftLerp = 1 - Math.exp(-5.0 * dt);
             portraitShiftX += (targetShiftX - portraitShiftX) * shiftLerp;
@@ -4574,8 +4630,9 @@
               portraitGeo.attributes.aColor.needsUpdate = true;
               portraitGeo.attributes.aSize.needsUpdate = true;
               portraitGeo.attributes.aAlpha.needsUpdate = true;
-            } else if (Math.abs(portraitLockedAspect - camera.aspect) > 0.01) {
+            } else if (Math.abs(portraitLockedAspect - camera.aspect) > 0.004 || Math.abs(portraitLockedScale - pScale) > 0.004) {
               portraitLockedAspect = camera.aspect;
+              portraitLockedScale = pScale;
               for (let i = 0; i < portraitCount; i += 1) {
                 const pt = portraitTargets[i];
                 const i3 = i * 3;
@@ -5315,10 +5372,30 @@
           passwordGate.classList.add('is-unlocked');
           setTimeout(() => {
             passwordGate.hidden = true;
+            window.scrollTo(0, 0);
+            window.dispatchEvent(new Event('resize'));
           }, 460);
           startExperienceAfterUnlock();
         });
       }
+
+      // Khóa cuộn trang trên iOS Safari, chỉ cho cuộn bên trong khung thư/quản trị khi nội dung vượt khung
+      document.addEventListener(
+        'touchmove',
+        (e) => {
+          const target = e.target;
+          if (target && typeof target.closest === 'function') {
+            const scrollable = target.closest('.letter-body-wrap, .admin-dialog, .admin-list, .password-gate');
+            if (scrollable && scrollable.scrollHeight > scrollable.clientHeight + 2) {
+              return;
+            }
+          }
+          if (e.cancelable) {
+            e.preventDefault();
+          }
+        },
+        { passive: false }
+      );
 
       window.addEventListener('DOMContentLoaded', () => {
         initEmailJS();
